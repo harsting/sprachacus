@@ -14,6 +14,9 @@ enum AssistComposer {
     struct Output {
         let text: String
         let providerName: String
+        /// Gesetzt, wenn vorher ein anderer Anbieter ausgefallen ist. Sonst
+        /// merkt niemand, dass still das schwächere Modell übernommen hat.
+        let note: String?
     }
 
     /// Above this combined length the on-device model's context window gets
@@ -62,11 +65,19 @@ enum AssistComposer {
                 continue
             }
             do {
-                let cleaned = AssistPrompts.cleanOutput(try await provider.run())
+                let cleaned = AssistPrompts.cleanOutput(try await provider.run(),
+                                                        instruction: trimmedInstruction)
+                if AssistPrompts.isEcho(cleaned, of: trimmedInstruction) {
+                    // Lieber die nächste KI fragen als die eigene Anweisung
+                    // zurückgeben — das sieht nach Ergebnis aus, ist aber keins.
+                    errors.append("\(provider.name): gab nur die Anweisung zurück")
+                    continue
+                }
                 if !cleaned.isEmpty {
                     // Eigene Begriffe in der vom Nutzer hinterlegten Schreibweise.
                     let spelled = VocabularySpelling.apply(cleaned, terms: Settings.shared.vocabularyTerms)
-                    return Output(text: spelled, providerName: provider.name)
+                    return Output(text: spelled, providerName: provider.name,
+                                  note: errors.isEmpty ? nil : errors.joined(separator: " · "))
                 }
                 errors.append("\(provider.name): leere Antwort")
             } catch {

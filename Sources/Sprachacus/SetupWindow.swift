@@ -56,6 +56,7 @@ final class SetupStatus: ObservableObject {
     @Published var microphone = false
     @Published var appleIntelligence = false
     @Published var claudeCLI: String?
+    @Published var cliError: String?
     @Published var speechModelInstalled = false
     @Published var inputDevice: String?
     @Published var lidWarning = false
@@ -92,6 +93,7 @@ final class SetupStatus: ObservableObject {
             appleIntelligence = false
         }
         claudeCLI = ClaudeCLI.resolvePath()
+        cliError = Settings.shared.lastCLIError
         dictationCount = HistoryStore.shared.entries.count
 
         let priority = Settings.shared.inputDevicePriority
@@ -177,6 +179,17 @@ struct SetupView: View {
                 if status.claudeCLI == nil {
                     CommandHint(command: "npm install -g @anthropic-ai/claude-code")
                         .padding(.leading, 30)
+                } else if let fehler = status.cliError {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Letzter Versuch schlug fehl: \(fehler)", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                        Text("Klingt das nach Anmeldung, einmal im Terminal starten und dort anmelden:")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        CommandHint(command: "claude")
+                    }
+                    .padding(.leading, 30)
                 }
 
                 SetupRow(done: status.triedDictation,

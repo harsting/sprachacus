@@ -172,6 +172,12 @@ final class Settings {
         set { defaults.set(newValue.rawValue, forKey: "assistProvider") }
     }
 
+    /// Letzter Fehlschlag der Claude CLI, oder nil, wenn sie zuletzt lief.
+    var lastCLIError: String? {
+        get { Self.nonEmpty(defaults.string(forKey: "lastCLIError")) }
+        set { defaults.set(newValue, forKey: "lastCLIError") }
+    }
+
     /// Einmal bestätigter Hinweis zur Rechtslage bei Meeting-Aufzeichnungen.
     var meetingLegalNoticeAccepted: Bool {
         get { defaults.bool(forKey: "meetingLegalNoticeAccepted") }

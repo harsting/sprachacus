@@ -155,8 +155,32 @@ günstige Haiku-Modell ab — Bruchteile eines Cents pro Diktat. Jeder Aufruf is
 gedeckelt (`--max-budget-usd`), und Werkzeuge sind deaktiviert: Die CLI bekommt ausschließlich
 Text und antwortet mit Text.
 
+**Wenn die Anmeldung abläuft**, antwortet die CLI mit „OAuth session expired" und Sprachacus
+weicht still auf Apple Intelligence aus — das Ergebnis wird schlechter, ohne dass man den Grund
+sieht. Die Fehlerausgabe der CLI wird deshalb mitgelesen, der letzte Fehlschlag gemerkt und im
+Einrichtungsfenster angezeigt; im Assist-Fenster steht ein Hinweis unter dem Ergebnis, wenn der
+bevorzugte Anbieter ausgefallen ist. Behoben wird es mit einem `claude` im Terminal und einer
+neuen Anmeldung.
+
 **Ohne beides** bleibt das Diktat voll funktionsfähig; der Text wird dann unbearbeitet eingefügt.
 Der Assist-Modus meldet in diesem Fall, dass keine KI verfügbar ist.
+
+### Warum der Assist-Prompt so gebaut ist
+
+Der Kontext ist fremder Text (eine empfangene E-Mail), er darf also keine Aufträge erteilen —
+deshalb steht er zitiert zwischen Markierungen, und der Prompt sagt ausdrücklich, dass dort nie
+Anweisungen stehen. Zwei Dinge hat das kleine lokale Modell daraus falsch gelernt, beide gemessen
+und behoben:
+
+- Auf „Ist die Grammatik so okay?" gab es dreimal von drei schlicht die Frage zurück: Für ein
+  Modell dieser Größe ist eine Frage keine Schreibanweisung. Die Schlusszeile der Nachricht sagt
+  jetzt ausdrücklich, dass die Antwort nur aus dem fertigen Text besteht und bei einer Anweisung,
+  die sich auf das Zitat bezieht, das überarbeitete Zitat zurückkommt. Danach dreimal von drei der
+  korrigierte Text. Stellt das Modell die Anweisung trotzdem noch einmal voran, wird diese Zeile
+  entfernt; besteht die ganze Antwort nur aus der Anweisung, gilt der Versuch als gescheitert und
+  der nächste Anbieter kommt dran.
+- Die Zitatzeichen und spitzen Klammern der Markierung landeten gelegentlich im Ergebnis
+  („> Hallo Martin", `<https://…>`). Beides wird hinterher entfernt.
 
 ## Eigene Begriffe
 

@@ -9,6 +9,7 @@ final class AssistModel: ObservableObject {
     @Published var isGenerating = false
     @Published var providerName: String?
     @Published var errorMessage: String?
+    @Published var noteMessage: String?
 
     var languageCode: String { Settings.shared.localeIdentifier }
 
@@ -17,6 +18,7 @@ final class AssistModel: ObservableObject {
         guard !instruction.trimmingCharacters(in: .whitespaces).isEmpty, !isGenerating else { return }
         isGenerating = true
         errorMessage = nil
+        noteMessage = nil
         providerName = nil
         let context = self.context
         let languageCode = self.languageCode
@@ -28,6 +30,7 @@ final class AssistModel: ObservableObject {
                                                               languageCode: languageCode)
                 self.result = output.text
                 self.providerName = output.providerName
+                self.noteMessage = output.note
                 HistoryStore.shared.add(raw: instruction, refined: output.text,
                                         refinerName: output.providerName,
                                         languageCode: languageCode, kind: .assist)
@@ -57,6 +60,7 @@ final class AssistPanelController: NSObject, NSWindowDelegate {
         model.result = ""
         model.providerName = nil
         model.errorMessage = nil
+        model.noteMessage = nil
 
         if window == nil {
             let win = NSWindow(
@@ -157,6 +161,13 @@ struct AssistView: View {
                                 .allowsHitTesting(false)
                         }
                     }
+            }
+
+            if let note = model.noteMessage, model.errorMessage == nil {
+                Label(note, systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
 
             if let error = model.errorMessage {

@@ -70,9 +70,13 @@ enum ClaudeCLI {
 
         let stdinPipe = Pipe()
         let stdoutPipe = Pipe()
+        let stderrPipe = Pipe()
         process.standardInput = stdinPipe
         process.standardOutput = stdoutPipe
-        process.standardError = FileHandle.nullDevice
+        // Die Fehlerausgabe wurde früher verworfen. Damit war „Exit-Code 1"
+        // alles, was man sah — auch dann, wenn die CLI schlicht sagt, dass die
+        // Anmeldung abgelaufen ist.
+        process.standardError = stderrPipe
 
         try process.run()
         stdinPipe.fileHandleForWriting.write(Data(input.utf8))
@@ -81,6 +85,9 @@ enum ClaudeCLI {
         // Read stdout on a background thread so the pipe can't fill up and deadlock.
         let readTask = Task.detached {
             try stdoutPipe.fileHandleForReading.readToEnd() ?? Data()
+        }
+        let errorTask = Task.detached {
+            try stderrPipe.fileHandleForReading.readToEnd() ?? Data()
         }
 
         let finished: Bool = await withCheckedContinuation { continuation in
@@ -95,15 +102,35 @@ enum ClaudeCLI {
                 continuation.resume(returning: false)
             }
         }
-        guard finished else { throw CLIError(message: "claude CLI Timeout") }
+        guard finished else {
+            throw fail("claude CLI Timeout")
+        }
         guard process.terminationStatus == 0 else {
-            throw CLIError(message: "claude CLI Exit-Code \(process.terminationStatus)")
+            let meldung = (try? await errorTask.value)
+                .flatMap { String(data: $0, encoding: .utf8) }?
+                .split(separator: "\n").first
+                .map(String.init)?
+                .trimmingCharacters(in: .whitespaces) ?? ""
+            throw fail(meldung.isEmpty
+                       ? "claude CLI Exit-Code \(process.terminationStatus)"
+                       : "claude CLI: \(meldung)")
         }
         let data = try await readTask.value
         guard let output = String(data: data, encoding: .utf8) else {
-            throw CLIError(message: "claude CLI: ungültige Ausgabe")
+            throw fail("claude CLI: ungültige Ausgabe")
         }
+        Settings.shared.lastCLIError = nil
         return output
+    }
+}
+
+extension ClaudeCLI {
+    /// Merkt sich den letzten Fehlschlag, damit das Einrichtungsfenster ihn
+    /// zeigen kann — sonst fällt eine abgelaufene Anmeldung nur dadurch auf,
+    /// dass heimlich das schwächere Modell übernimmt.
+    fileprivate static func fail(_ message: String) -> CLIError {
+        Settings.shared.lastCLIError = message
+        return CLIError(message: message)
     }
 }
 
